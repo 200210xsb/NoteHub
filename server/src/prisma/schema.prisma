@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  username     String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  notebooks    Notebook[]
+  comments     Comment[]
+  shares       Share[]   @relation("SharedWith")
+}
+
+model Notebook {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sections    Section[]
+  shares      Share[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Section {
+  id         String   @id @default(uuid())
+  title      String
+  order      Int      @default(0)
+  notebookId String
+  notebook   Notebook @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  pages      Page[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Page {
+  id        String    @id @default(uuid())
+  title     String
+  content   Json      @default("{}")
+  sectionId String
+  section   Section   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Share {
+  id         String    @id @default(uuid())
+  notebookId String
+  notebook   Notebook  @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  sharedWithId String
+  sharedWith  User      @relation("SharedWith", fields: [sharedWithId], references: [id], onDelete: Cascade)
+  permission String    @default("view")
+  createdAt  DateTime  @default(now())
+
+  @@unique([notebookId, sharedWithId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  pageId    String
+  page      Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}

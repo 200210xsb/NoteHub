@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    networks:
+      - notehub-network
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - DATABASE_URL=postgresql://notehub:notehub123@db:5432/notehub
+      - JWT_SECRET=${JWT_SECRET:-your-super-secret-jwt-key-change-in-production}
+      - JWT_EXPIRES_IN=15m
+      - JWT_REFRESH_EXPIRES_IN=7d
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - notehub-network
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=notehub
+      - POSTGRES_PASSWORD=notehub123
+      - POSTGRES_DB=notehub
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./server/src/prisma/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notehub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - notehub-network
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - client
+      - server
+    networks:
+      - notehub-network
+
+volumes:
+  postgres_data:
+
+networks:
+  notehub-network:
+    driver: bridge
